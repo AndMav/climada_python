@@ -112,6 +112,7 @@ class LitPop(Exposures):
         gpw_version=GPW_VERSION,
         data_dir=SYSTEM_DIR,
         target_grid=None,
+        scenario="Base",
     ):
         """Init new LitPop exposure object for a list of countries (admin 0).
         'Lit' and 'pop' data are first resampled to the same grid before being
@@ -206,6 +207,7 @@ class LitPop(Exposures):
                 gpw_version=gpw_version,
                 data_dir=data_dir,
                 res_arcsec=res_arcsec,
+                scenario=scenario,
             )
         # litpop_list is initiated, a list containing one Exposure instance per
         # country and None for countries that could not be identified:
@@ -224,6 +226,7 @@ class LitPop(Exposures):
                     gpw_version=gpw_version,
                     data_dir=data_dir,
                     target_grid=target_grid,
+                    scenario=scenario
                 )
                 for tot_value, country in zip(total_values, countries)
             ]
@@ -241,6 +244,7 @@ class LitPop(Exposures):
                     gpw_version=gpw_version,
                     data_dir=data_dir,
                     target_grid=target_grid,
+                    scenario=scenario
                 )
                 for idc, country in enumerate(countries)
             ]
@@ -424,6 +428,7 @@ class LitPop(Exposures):
         gpw_version=GPW_VERSION,
         data_dir=SYSTEM_DIR,
         target_grid=None,
+        scenario="Base"
     ):
         """
         Wrapper around `from_countries` / `from_shape`.
@@ -492,6 +497,7 @@ class LitPop(Exposures):
                 gpw_version=gpw_version,
                 data_dir=data_dir,
                 target_grid=target_grid,
+                scenario=scenario
             )
         else:
             exp = cls.from_shape(
@@ -504,6 +510,7 @@ class LitPop(Exposures):
                 gpw_version=gpw_version,
                 data_dir=data_dir,
                 target_grid=target_grid,
+                scenario=scenario
             )
         return exp
 
@@ -528,6 +535,7 @@ class LitPop(Exposures):
         gpw_version=GPW_VERSION,
         data_dir=SYSTEM_DIR,
         target_grid=None,
+        scenario="Base",
     ):
         """
         create LitPop exposure for `country` and then crop to given shape.
@@ -613,6 +621,7 @@ class LitPop(Exposures):
             gpw_version=gpw_version,
             data_dir=data_dir,
             target_grid=target_grid,
+            scenario=scenario
         )
 
         if isinstance(shape, Shape):
@@ -782,6 +791,7 @@ class LitPop(Exposures):
                 gpw_version=gpw_version,
                 data_dir=data_dir,
                 res_arcsec=res_arcsec,
+                scenario=scenario,
             )
 
         litpop_gdf, _ = _get_litpop_single_polygon(
@@ -892,6 +902,7 @@ class LitPop(Exposures):
         reference_year=DEF_REF_YEAR,
         gpw_version=GPW_VERSION,
         data_dir=SYSTEM_DIR,
+        scenario="Base"
     ):
         """init LitPop exposure object for one single country
         See docstring of from_countries() for detailled description of parameters.
@@ -1548,6 +1559,7 @@ def _calc_admin1_one_country(
     gpw_version,
     data_dir,
     target_grid,
+    scenario="Base"
 ):
     """
     Calculates the LitPop on admin1 level for provinces/states where such information are
@@ -1626,6 +1638,7 @@ def _calc_admin1_one_country(
                 gpw_version=gpw_version,
                 data_dir=data_dir,
                 target_grid=target_grid,
+                scenario=scenario
             )
         )
         exp_list[-1].gdf["admin1"] = record["name"]
