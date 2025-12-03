@@ -32,7 +32,7 @@ LOGGER = logging.getLogger(__name__)
 
 
 def load_gpw_pop_shape(
-    geometry, reference_year, gpw_version, data_dir=SYSTEM_DIR, layer=0, verbose=True
+    geometry, reference_year, gpw_version, scenario="Base", data_dir=SYSTEM_DIR, layer=0, verbose=True
 ):
     """Read gridded population data from TIFF and crop to given shape(s).
 
@@ -77,7 +77,7 @@ def load_gpw_pop_shape(
 
     # check whether GPW input file exists and get file path
     file_path = get_gpw_file_path(
-        gpw_version, reference_year, data_dir=data_dir, verbose=verbose
+        gpw_version, reference_year, scenario=scenario, data_dir=data_dir, verbose=verbose
     )
 
     # open TIFF and extract cropped data from input file:
@@ -100,7 +100,7 @@ def load_gpw_pop_shape(
     return pop_data[layer, :, :], meta, global_transform
 
 
-def get_gpw_file_path(gpw_version, reference_year, data_dir=None, verbose=True):
+def get_gpw_file_path(gpw_version, reference_year, scenario="Base", data_dir=None, verbose=True):
     """Check available GPW population data versions and year closest to
     `reference_year` and return full path to TIFF file.
 
@@ -110,15 +110,16 @@ def get_gpw_file_path(gpw_version, reference_year, data_dir=None, verbose=True):
         Version number of GPW population data, i.e. 11 for v4.11.
     reference_year : int (optional)
         Data year is selected as close to reference_year as possible.
-        The default is 2020.
+    scenario : str (optional)
+        Population scenario: "Base" or SSP scenarios. Default: "Base".
     data_dir : pathlib.Path (optional)
         Absolute path where files are stored. Default: SYSTEM_DIR
     verbose : bool, optional
-        Enable verbose logging about the used GPW version and reference year. Default: True.
+        Enable verbose logging. Default: True.
 
     Raises
     ------
-    FileExistsError
+    ValueError, FileNotFoundError
 
     Returns
     -------
@@ -127,54 +128,47 @@ def get_gpw_file_path(gpw_version, reference_year, data_dir=None, verbose=True):
     if data_dir is None:
         data_dir = SYSTEM_DIR
 
-    # get years available in GPW data from CONFIG and convert to array:
-    years_available = np.array(
-        [
-            year.int()
-            for year in CONFIG.exposures.litpop.gpw_population.years_available.list()
-        ]
-    )
+    # Get config
+    cfg = CONFIG.exposures.litpop.gpw_population
 
-    # find closest year to reference_year with data available:
+    # Select correct year list based on scenario
+    if scenario in cfg.base_scenarios.list():
+        years_available = np.array(cfg.years_available_base.list())
+    elif scenario in cfg.ssp_scenarios.list():
+        years_available = np.array(cfg.years_available_ssp.list())
+    else:
+        raise ValueError(f"Unknown scenario '{scenario}'. Must be one of: "
+                        f"{cfg.base_scenarios.list() + cfg.ssp_scenarios.list()}")
+
+    # Find closest year to reference_year with data available
     year = years_available[np.abs(years_available - reference_year).argmin()]
     if verbose and year != reference_year:
         LOGGER.warning(
-            "Reference year: %i. Using nearest available year for GPW data: %i",
+            "Reference year: %i not available. Using nearest available year: %i",
             reference_year,
             year,
         )
+    
+    # Construct file path: data_dir/gpw_population/scenario/scenario_year.tif
+    folder = data_dir / cfg.dirname_gpw.str() / scenario
+    gpw_filename = cfg.filename_gpw.str() % (scenario, year)
+    file_path = folder / gpw_filename
 
-    # check if file is available for given GPW version, construct GPW file path from CONFIG:
-    # if available, return full path to file:
-    gpw_dirname = CONFIG.exposures.litpop.gpw_population.dirname_gpw.str() % (
-        gpw_version,
-        year,
-    )
-    gpw_filename = CONFIG.exposures.litpop.gpw_population.filename_gpw.str() % (
-        gpw_version,
-        year,
-    )
-    for file_path in [data_dir / gpw_filename, data_dir / gpw_dirname / gpw_filename]:
-        if file_path.is_file():
-            if verbose:
-                LOGGER.info("GPW Version v4.%2i", gpw_version)
-            return file_path
+    if file_path.is_file():
+        if verbose:
+            LOGGER.info("Using GPW file for scenario '%s', year %i: %s", 
+                       scenario, year, gpw_filename)
+        return file_path    
 
-    # if the file was not found, an exception is raised with instructions on how to obtain it
-    sedac_url = "http://sedac.ciesin.columbia.edu"
-    sedac_browse_url = f"{sedac_url}/data/collection/gpw-v4/sets/browse"
-    sedac_file_url = (
-        f"{sedac_url}/downloads/data/gpw-v4/gpw-v4-population-count-rev{gpw_version}/"
-        f"{gpw_dirname}.zip"
-    )
+    # If file not found, provide helpful error
     raise FileNotFoundError(
-        f"The file {file_path} could not be found. Please download the file first or choose a"
-        f" different folder. The data can be downloaded from {sedac_browse_url}, e.g.,"
-        f" {sedac_file_url} (Free NASA Earthdata login required)."
+        f"The file {file_path} could not be found.\n"
+        f"Expected structure: {data_dir}/{cfg.dirname_gpw.str()}/{scenario}/{scenario}_{{year}}.tif\n"
+        f"Available years for {scenario}: {years_available.tolist()}"
     )
 
 
-def grid_aligned_with_gpw(reference_year, gpw_version, res_arcsec, data_dir=SYSTEM_DIR):
+def grid_aligned_with_gpw(reference_year, gpw_version, res_arcsec, scenario="Base",data_dir=SYSTEM_DIR):
     """
     Defines a grid based on population metadata.
 
@@ -198,7 +192,7 @@ def grid_aligned_with_gpw(reference_year, gpw_version, res_arcsec, data_dir=SYST
     res_deg = res_arcsec / 3600
 
     file_path = get_gpw_file_path(
-        gpw_version, reference_year, data_dir=data_dir, verbose=False
+        gpw_version, reference_year, scenario=scenario, data_dir=data_dir, verbose=False
     )
     with rasterio.open(file_path, "r") as src:
         global_crs = src.crs

@@ -618,7 +618,7 @@ class LitPop(Exposures):
         if isinstance(shape, Shape):
             # get gdf with geometries of points within shape:
             shape_gdf, _ = _get_litpop_single_polygon(
-                shape, reference_year, data_dir, gpw_version, exponents, target_grid
+                shape, reference_year, data_dir, gpw_version, exponents, target_grid, scenario
             )
             shape_gdf = shape_gdf.drop(
                 columns=shape_gdf.columns[shape_gdf.columns != "geometry"]
@@ -698,6 +698,7 @@ class LitPop(Exposures):
         gpw_version=GPW_VERSION,
         data_dir=SYSTEM_DIR,
         target_grid=None,
+        scenario="Base"
     ):
         """init LitPop exposure object for a custom shape.
         Requires user input regarding the total value to be disaggregated.
@@ -791,6 +792,7 @@ class LitPop(Exposures):
             exponents=exponents,
             target_grid=target_grid,
             region_id=region_id,
+            scenario=scenario
         )
 
         # disaggregate total value proportional to LitPop values:
@@ -849,7 +851,7 @@ class LitPop(Exposures):
         return exp
 
     @staticmethod
-    def _define_target_grid(reference_year, gpw_version, data_dir, res_arcsec):
+    def _define_target_grid(reference_year, gpw_version, data_dir, res_arcsec, scenario="Base"):
         """
         Defines the target grid based on population or nightlight metadata.
 
@@ -877,6 +879,7 @@ class LitPop(Exposures):
             gpw_version=gpw_version,
             res_arcsec=res_arcsec,
             data_dir=data_dir,
+            scenario=scenario
         )
 
     @staticmethod
@@ -949,6 +952,7 @@ class LitPop(Exposures):
                 target_grid=target_grid,
                 verbose=(idx > 0),
                 region_id=iso3n,
+                scenario=scenario
             )
             if gdf_tmp is None:
                 LOGGER.debug(
@@ -1047,6 +1051,7 @@ def _get_litpop_single_polygon(
     target_grid,
     region_id=None,
     verbose=False,
+    scenario="Base",
 ):
     """load nightlight (nl) and population (pop) data in rastered 2d arrays
     and apply rescaling (resolution reprojection) and LitPop core calculation,
@@ -1102,6 +1107,7 @@ def _get_litpop_single_polygon(
         gpw_version=gpw_version,
         data_dir=data_dir,
         verbose=verbose,
+        scenario=scenario,
     )
     total_population = pop.sum()
     # import nightlight data (2d array) and associated meta data:
